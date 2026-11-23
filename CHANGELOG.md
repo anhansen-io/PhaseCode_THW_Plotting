@@ -48,6 +48,3 @@ Virutal environemnt
 ### Added
 - `setup.bat` and `run.bat` files
 - Updated `README.md` to include .bat files.
-
-### Removed
--`put_data_in_this_folder` nested folder withing `data`

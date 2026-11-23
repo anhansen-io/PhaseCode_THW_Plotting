@@ -1,7 +1,7 @@
 {
   "feather_folder": "data_feather",
   "save_folder": "..",
-  "csv_folder": "data_raw_csv",
+  "csv_folder": "data",
   "output_folder": "data_feather",
   "export_folder": ".."
 }
