@@ -1,10 +1,10 @@
 # THW Plotting Tool
 
-GUI for converting, plotting, and exporting Joulescope data THW measurements. Joulescope captures are converted to Feather files to keep RAM use down. 
+GUI for converting, plotting, and exporting Joulescope data THW measurements. Joulescope captures are converted to Feather files to keep RAM use down.
 
 ## Requirements
 
-- Python 3.10 or newer
+- Python 3.10 or newer [doesnt work with everything]
 - Packages in `requirements.txt`:
 
 ```
@@ -28,7 +28,7 @@ python thw_gui.py
 
 ## Project layout
 
-```
+```text
 thw_gui.py                          GUI (run this)
 thw_core.py                         Loading, smoothing, derivatives, axis styling
 csv_feather_converter/

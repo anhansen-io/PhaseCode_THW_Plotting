@@ -1,7 +1,7 @@
 {
   "feather_folder": "data_feather",
   "save_folder": "..",
-  "csv_folder": "data/put_data_to_plot_in_this_folder",
+  "csv_folder": "data_raw_csv",
   "output_folder": "data_feather",
   "export_folder": ".."
 }
