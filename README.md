@@ -4,7 +4,7 @@ GUI for converting, plotting, and exporting Joulescope data THW measurements. Jo
 
 ## Requirements
 
-- Python 3.10 or newer [doesnt work with everything]
+- Python 3.13
 - Packages in `requirements.txt`:
 
 ```
@@ -16,6 +16,9 @@ python -m pip install -r requirements.txt
 ```
 python thw_gui.py
 ```
+
+OR use `setup.bat` and `run.bat`
+
 
 ## Tabs
 
