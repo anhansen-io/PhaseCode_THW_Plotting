@@ -1,4 +1,3 @@
-@echo off
 cd /d "%~dp0"
-start "" pythonw thw_gui.py
+start "" ".venv\Scripts\pythonw.exe" thw_gui.py
 exit

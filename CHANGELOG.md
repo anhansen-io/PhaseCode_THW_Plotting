@@ -48,3 +48,9 @@ Virutal environemnt
 ### Added
 - `setup.bat` and `run.bat` files
 - Updated `README.md` to include .bat files.
+
+
+
+## 2026-11-29
+
+Added in another tab that helps me convert feather files to parquet files for long term storage.

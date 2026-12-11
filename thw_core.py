@@ -57,3 +57,8 @@ def derivatives(t, v):
     log_t = np.log10(t)
     dv_dlogt = np.gradient(v, log_t)
     return log_t, dv_dlogt
+
+
+def thermal_conductivity():
+    """Placeholder"""
+    pass

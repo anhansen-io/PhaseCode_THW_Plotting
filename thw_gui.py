@@ -39,6 +39,7 @@ ROOT_DIR = Path(__file__).resolve().parent
 
 from thw_core import load_file, derivatives, style_thw_axes 
 from csv_feather_converter.csv_to_feather import convert_file, trim_feather_file
+from feather_parquet_converter import feather_to_parquet
 
 CONFIG_PATH = ROOT_DIR / ".thw_gui_config.json"
 DEFAULT_FEATHER_DIR = ROOT_DIR / "data_feather"
@@ -117,7 +118,7 @@ def update_config(**kwargs):
     return cfg
 
 
-class ConverterTab(ttk.Frame):
+class FeatherConverterTab(ttk.Frame):
     """Select CSV files and convert them to Feather files in the background."""
 
     def __init__(self, parent, on_converted=None):
@@ -255,6 +256,188 @@ class ConverterTab(ttk.Frame):
             except Exception as exc:
                 self._queue.put(("status", csv_path, "Error"))
                 self._queue.put(("log", f"FAILED {csv_path.name}: {exc}"))
+                self._queue.put(("log", traceback.format_exc()))
+        self._queue.put(("finished", out_dir))
+
+    def _poll_queue(self):
+        try:
+            while True:
+                item = self._queue.get_nowait()
+                kind = item[0]
+                if kind == "status":
+                    _, path, status = item
+                    if self.tree.exists(str(path)):
+                        self.tree.item(str(path), values=(status,))
+                    self.status_var.set(f"{path.name}: {status}")
+                elif kind == "log":
+                    self._log_append(item[1])
+                elif kind == "finished":
+                    out_dir = item[1]
+                    self.progress.stop()
+                    self.convert_btn.configure(state="normal")
+                    self.status_var.set("Finished")
+                    self._log_append("All conversions finished.")
+                    if self.on_converted:
+                        self.on_converted(out_dir)
+        except queue.Empty:
+            pass
+        self.after(100, self._poll_queue)
+
+    def _log_append(self, text):
+        self.log_text.configure(state="normal")
+        self.log_text.insert("end", text + "\n")
+        self.log_text.see("end")
+        self.log_text.configure(state="disabled")
+
+    def _log_clear(self):
+        self.log_text.configure(state="normal")
+        self.log_text.delete("1.0", "end")
+        self.log_text.configure(state="disabled")
+
+# Add to imports:
+# from feather_to_parquet import FeatherToParquetConverter
+
+
+# Add to imports:
+# from feather_to_parquet import feather_to_parquet
+
+
+class ParquetConverterTab(ttk.Frame):
+    """Select Feather files and convert them to Parquet files in the background."""
+
+    def __init__(self, parent, on_converted=None):
+        super().__init__(parent, padding=10)
+        self.on_converted = on_converted
+        self.cfg = load_config()
+        self.feather_files = []
+        self._worker = None
+        self._queue = queue.Queue()
+
+        self._build_ui()
+        self._poll_queue()
+
+    def _build_ui(self):
+        btn_row = ttk.Frame(self)
+        btn_row.pack(fill="x")
+        ttk.Button(btn_row, text="Add Feather Files...", command=self._add_files).pack(side="left")
+        ttk.Button(btn_row, text="Add Folder...", command=self._add_folder).pack(side="left", padx=(6, 0))
+        ttk.Button(btn_row, text="Remove Selected", command=self._remove_selected).pack(side="left", padx=(6, 0))
+        ttk.Button(btn_row, text="Clear All", command=self._clear_all).pack(side="left", padx=(6, 0))
+
+        self.tree = ttk.Treeview(
+            self, columns=("status",), show="tree headings", height=8, selectmode="extended"
+        )
+        self.tree.heading("#0", text="Feather file")
+        self.tree.heading("status", text="Status")
+        self.tree.column("#0", width=480, anchor="w")
+        self.tree.column("status", width=140, anchor="w")
+        self.tree.pack(fill="both", expand=True, pady=(8, 8))
+
+        out_row = ttk.Frame(self)
+        out_row.pack(fill="x")
+        ttk.Label(out_row, text="Output folder:").pack(side="left")
+        self.output_var = tk.StringVar(value=self.cfg.get("parquet_folder", str(ROOT_DIR / "parquet")))
+        ttk.Entry(out_row, textvariable=self.output_var).pack(side="left", fill="x", expand=True, padx=6)
+        ttk.Button(out_row, text="Browse...", command=self._browse_output).pack(side="left")
+
+        conv_row = ttk.Frame(self)
+        conv_row.pack(fill="x", pady=(8, 0))
+        self.convert_btn = ttk.Button(conv_row, text="Convert", command=self._start_conversion)
+        self.convert_btn.pack(side="left")
+        self.progress = ttk.Progressbar(conv_row, mode="indeterminate")
+        self.progress.pack(side="left", fill="x", expand=True, padx=8)
+        self.status_var = tk.StringVar(value="Idle")
+        ttk.Label(conv_row, textvariable=self.status_var).pack(side="left")
+
+        log_frame = ttk.LabelFrame(self, text="Log")
+        log_frame.pack(fill="both", expand=True, pady=(8, 0))
+        self.log_text = tk.Text(log_frame, height=8, state="disabled", wrap="word")
+        log_scroll = ttk.Scrollbar(log_frame, command=self.log_text.yview)
+        self.log_text.configure(yscrollcommand=log_scroll.set)
+        self.log_text.pack(side="left", fill="both", expand=True)
+        log_scroll.pack(side="right", fill="y")
+
+    def _add_files(self):
+        paths = filedialog.askopenfilenames(
+            title="Select Feather files",
+            initialdir=self.cfg.get("output_folder", str(ROOT_DIR)),
+            filetypes=[("Feather files", "*.feather"), ("All files", "*.*")],
+        )
+        if not paths:
+            return
+        self._add_paths(Path(p) for p in paths)
+
+    def _add_folder(self):
+        folder = filedialog.askdirectory(
+            title="Select folder of Feather files", initialdir=self.cfg.get("output_folder", str(ROOT_DIR))
+        )
+        if not folder:
+            return
+        self._add_paths(sorted(Path(folder).glob("*.feather")))
+
+    def _add_paths(self, paths):
+        existing = set(self.feather_files)
+        for p in paths:
+            if p in existing:
+                continue
+            self.feather_files.append(p)
+            self.tree.insert("", "end", iid=str(p), text=p.name, values=("Pending",))
+            existing.add(p)
+
+    def _remove_selected(self):
+        for iid in self.tree.selection():
+            self.feather_files = [p for p in self.feather_files if str(p) != iid]
+            self.tree.delete(iid)
+
+    def _clear_all(self):
+        self.feather_files.clear()
+        for iid in self.tree.get_children():
+            self.tree.delete(iid)
+
+    def _browse_output(self):
+        folder = filedialog.askdirectory(
+            title="Select output folder", initialdir=self.output_var.get() or str(ROOT_DIR)
+        )
+        if folder:
+            self.output_var.set(folder)
+
+    def _start_conversion(self):
+        if self._worker and self._worker.is_alive():
+            messagebox.showinfo("Conversion running", "A conversion is already in progress.")
+            return
+        if not self.feather_files:
+            messagebox.showwarning("No files", "Add at least one Feather file to convert.")
+            return
+        out_dir = self.output_var.get().strip()
+        if not out_dir:
+            messagebox.showwarning("No output folder", "Choose an output folder for the Parquet files.")
+            return
+        self.cfg = update_config(parquet_folder=out_dir)
+
+        for p in self.feather_files:
+            self.tree.item(str(p), values=("Pending",))
+        self._log_clear()
+        self.convert_btn.configure(state="disabled")
+        self.progress.start(12)
+        self.status_var.set("Starting...")
+
+        self._worker = threading.Thread(
+            target=self._convert_worker, args=(list(self.feather_files), out_dir), daemon=True
+        )
+        self._worker.start()
+
+    def _convert_worker(self, files, out_dir):
+        for feather_path in files:
+            self._queue.put(("status", feather_path, "Converting..."))
+            start = time.time()
+            try:
+                parquet_path = feather_to_parquet(feather_path, out_dir) #type: ignore
+                elapsed = time.time() - start
+                self._queue.put(("status", feather_path, "Done"))
+                self._queue.put(("log", f"Converted {feather_path.name} -> {parquet_path.name} ({elapsed:.1f}s)"))
+            except Exception as exc:
+                self._queue.put(("status", feather_path, "Error"))
+                self._queue.put(("log", f"FAILED {feather_path.name}: {exc}"))
                 self._queue.put(("log", traceback.format_exc()))
         self._queue.put(("finished", out_dir))
 
@@ -1418,11 +1601,13 @@ class App(tk.Tk):
 
         self.linear_tab = LinearTimePlotTab(notebook, on_file_trimmed=self._on_file_trimmed)
         self.plot_tab = PlotTab(notebook)
-        self.convert_tab = ConverterTab(notebook, on_converted=self._on_converted)
+        self.convert_tab = FeatherConverterTab(notebook, on_converted=self._on_converted)
+        self.parquet_tab = ParquetConverterTab(notebook)
 
         notebook.add(self.convert_tab, text="Convert CSV -> Feather")
         notebook.add(self.linear_tab, text="Linear Time Plot")
         notebook.add(self.plot_tab, text="Plot")
+        notebook.add(self.parquet_tab, text="Convert Feather -> Parquet")
         
 
     def _on_converted(self, out_dir):

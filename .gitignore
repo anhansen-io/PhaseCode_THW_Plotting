@@ -2,3 +2,4 @@ data/
 data_feather/
 __pycache__/
 .venv/
+.thw_gui_config.json

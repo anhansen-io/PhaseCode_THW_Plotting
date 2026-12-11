@@ -1,10 +1,10 @@
 @echo off
 set "VENV_DIR=.venv"
-set "TARGET_VER=3.13"
+set "TARGET_VER=3.11"
 set "PYTHON_CMD="
 
 echo === 1. Checking for Python %TARGET_VER% ===
-:: Check 1: Ask Windows Python Launcher (py) specifically for 3.13
+:: Check 1: Ask Windows Python Launcher (py) specifically for 3.11
 py -%TARGET_VER% -c "import sys; sys.exit(0)" >nul 2>&1
 if %errorlevel% equ 0 (
     set "PYTHON_CMD=py -%TARGET_VER%"
@@ -12,7 +12,7 @@ if %errorlevel% equ 0 (
     goto :SETUP_VENV
 )
 
-:: Check 2: Check if default 'python' on PATH is specifically version 3.13
+:: Check 2: Check if default 'python' on PATH is specifically version 3.11
 python -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 13) else 1)" >nul 2>&1
 if %errorlevel% equ 0 (
     set "PYTHON_CMD=python"
@@ -20,12 +20,12 @@ if %errorlevel% equ 0 (
     goto :SETUP_VENV
 )
 
-:: Fallback: Wrong version or no Python found -> Install 3.13 side-by-side
+:: Fallback: Wrong version or no Python found -> Install 3.11 side-by-side
 echo Python %TARGET_VER% not found. Installing Python %TARGET_VER%...
 winget install -e --id Python.Python.%TARGET_VER% --accept-package-agreements --accept-source-agreements
 
-:: Point directly to the newly installed Python 3.13
-set "NEW_PYTHON=%LocalAppData%\Programs\Python\Python313\python.exe"
+:: Point directly to the newly installed Python 3.11
+set "NEW_PYTHON=%LocalAppData%\Programs\Python\Python311\python.exe"
 if not exist "%NEW_PYTHON%" (
     echo Installation finished, but terminal needs a restart. Please close and run setup.bat again.
     pause

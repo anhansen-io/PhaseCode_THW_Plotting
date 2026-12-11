@@ -3,5 +3,6 @@
   "save_folder": "..",
   "csv_folder": "data",
   "output_folder": "data_feather",
-  "export_folder": ".."
+  "parquet_folder": "data_parquet",
+  "export_folder": "../../Downloads"
 }
